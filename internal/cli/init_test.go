@@ -118,6 +118,24 @@ func TestPinKeepsDigestAndRejectsBadOnes(t *testing.T) {
 	}
 }
 
+// TestShippedWorkflowTemplateMatchesInit keeps templates/reprogate.yml honest:
+// it is the file init writes for the version in VERSION, so a reader who copies
+// it by hand gets the same workflow the binary would generate.
+func TestShippedWorkflowTemplateMatchesInit(t *testing.T) {
+	version, err := os.ReadFile(filepath.Join("..", "..", "VERSION"))
+	if err != nil {
+		t.Fatalf("reading VERSION: %v", err)
+	}
+	shipped, err := os.ReadFile(filepath.Join("..", "..", "templates", "reprogate.yml"))
+	if err != nil {
+		t.Fatalf("reading templates/reprogate.yml: %v", err)
+	}
+	want := renderWorkflow(strings.TrimSpace(string(version)))
+	if string(shipped) != want {
+		t.Errorf("templates/reprogate.yml differs from what init writes for %s; regenerate it from internal/cli/init.go", strings.TrimSpace(string(version)))
+	}
+}
+
 func TestReleaseTag(t *testing.T) {
 	tests := map[string]string{
 		"0.1.0":   "v0.1.0",

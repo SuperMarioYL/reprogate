@@ -1,0 +1,44 @@
+# Manual refresh only. assets/demo.gif is committed and is the source of truth;
+# a flaky render must never fail a release, so this workflow does not run on
+# tags. Install vhs, ttyd and ffmpeg from apt instead of vhs-action, whose
+# self-install of ffmpeg is broken on current runners.
+name: demo
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  vhs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install vhs, ttyd and ffmpeg
+        run: |
+          sudo mkdir -p /etc/apt/keyrings
+          curl -fsSL https://repo.charm.sh/apt/gpg.key | sudo gpg --dearmor -o /etc/apt/keyrings/charm.gpg
+          echo "deb [signed-by=/etc/apt/keyrings/charm.gpg] https://repo.charm.sh/apt/ * *" | sudo tee /etc/apt/sources.list.d/charm.list >/dev/null
+          sudo apt-get update && sudo apt-get install -y vhs ttyd ffmpeg
+
+      - name: Build the binary the tape runs
+        run: go build -o reprogate ./cmd/reprogate
+
+      - name: Render
+        run: vhs assets/demo.tape
+
+      - name: Commit the rendered gif
+        run: |
+          git config user.name "${{ github.actor }}"
+          git config user.email "${{ github.actor }}@users.noreply.github.com"
+          git add assets/demo.gif
+          git diff --cached --quiet && { echo "no change"; exit 0; }
+          git commit -m "chore: render demo gif"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

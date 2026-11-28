@@ -1,0 +1,58 @@
+{
+  "schema": "reprogate.demo-results/v1",
+  "recorded_at": "2026-11-29",
+  "tool": {
+    "version": "0.1.0",
+    "binary": "go build -o reprogate ./cmd/reprogate",
+    "go": "go1.24.1 darwin/arm64"
+  },
+  "host": {
+    "os": "macOS 27.2.0 arm64",
+    "docker_client": "27.4.0",
+    "docker_daemon": "unreachable (Cannot connect to the Docker daemon at unix:///Users/yulei/.docker/run/docker.sock)",
+    "note": "This recording host has no reachable container engine. The gate therefore reports sandbox-unavailable, which is its designed fail-closed answer."
+  },
+  "steps": [
+    {
+      "command": "bash examples/buggy-lib/make-fixture.sh /tmp/reprogate-demo",
+      "exit": 0,
+      "stdout": "fixture ready at /tmp/reprogate-demo\n  v1 04f9f58\n  v2 303ff40\nnext:\n  cd /tmp/reprogate-demo\n  reprogate judge --report reports/genuine.md --repro repro/genuine/ --control v1\n"
+    },
+    {
+      "command": "bash examples/buggy-lib/check-differential.sh /tmp/reprogate-demo",
+      "exit": 0,
+      "stdout": "genuine:\n  v1 exit=0\n  v2 exit=1\nplausible:\n  v1 exit=0\n  v2 exit=0\n",
+      "note": "Example-only host check, not the gate."
+    },
+    {
+      "command": "reprogate judge --report reports/genuine.md --repro repro/genuine/ --control v1",
+      "exit": 3,
+      "stdout": "ERROR  reason=sandbox-unavailable  verdict=.reprogate/verdict.json\n",
+      "stderr": "reprogate: sandbox engine failed: exit 125: docker: Cannot connect to the Docker daemon at unix:///Users/yulei/.docker/run/docker.sock. Is the docker daemon running?.\nSee 'docker run --help'.\n"
+    },
+    {
+      "command": "reprogate verify .reprogate/verdict.json",
+      "exit": 0,
+      "stdout": "ok: ERROR sandbox-unavailable (unsigned; no signature to check)\n"
+    }
+  ],
+  "not_recorded": [
+    {
+      "command": "reprogate judge --report reports/genuine.md --repro repro/genuine/ --control v1",
+      "expected_on_host_with_docker": {"verdict": "REPRODUCED", "reason": "claim-matched", "exit": 0},
+      "why": "Requires a reachable Docker daemon; this host has none."
+    },
+    {
+      "command": "reprogate judge --report reports/plausible.md --repro repro/plausible/",
+      "expected_on_host_with_docker": {"verdict": "NO-REPRO", "reason": "expectation-unmet", "exit": 2},
+      "why": "Requires a reachable Docker daemon; this host has none."
+    }
+  ],
+  "demo_asset": {
+    "path": "assets/demo.gif",
+    "frames": 681,
+    "duration_seconds": 27.24,
+    "bytes": 604750,
+    "tape": "assets/demo.tape"
+  }
+}

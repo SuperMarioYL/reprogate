@@ -1,0 +1,4 @@
+# The reporter claims the call raises AssertionError. It does not, at either
+# commit, so the reproduction never happens.
+exit_code: nonzero
+stderr_contains: AssertionError

@@ -1,0 +1,4 @@
+# The claim: at the reported commit the reproducer exits non-zero and the
+# traceback names an AssertionError.
+exit_code: nonzero
+stderr_contains: AssertionError
