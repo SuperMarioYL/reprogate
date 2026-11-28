@@ -2,7 +2,12 @@ package verdict
 
 import (
 	"bytes"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -413,5 +418,111 @@ func writeTree(t *testing.T, root string, files map[string]string) {
 		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// TestSignAndVerify is the m3 binding check: the artifact verifies as written,
+// and flipping one run's exit status -- the smallest edit that falsifies a
+// REPRODUCED verdict -- makes verification fail.
+func TestSignAndVerify(t *testing.T) {
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	doc := fullDocument()
+	doc.Signed = nil
+	if err := doc.Sign(priv); err != nil {
+		t.Fatalf("Sign: %v", err)
+	}
+	if doc.Signed.Alg != SignatureAlg || doc.Signed.KeyID != KeyID(pub) {
+		t.Errorf("signature = %+v, want alg %q and key %q", doc.Signed, SignatureAlg, KeyID(pub))
+	}
+	if err := doc.Verify(pub); err != nil {
+		t.Fatalf("Verify: %v", err)
+	}
+
+	body, err := doc.JSON()
+	if err != nil {
+		t.Fatalf("JSON: %v", err)
+	}
+	var back Document
+	if err := json.Unmarshal(body, &back); err != nil {
+		t.Fatalf("Unmarshal: %v", err)
+	}
+	if err := back.Verify(pub); err != nil {
+		t.Fatalf("Verify after round trip: %v", err)
+	}
+
+	back.Runs[0].Exit = 0
+	if err := back.Verify(pub); !errors.Is(err, ErrBadSignature) {
+		t.Errorf("tampered exit verified: %v", err)
+	}
+
+	fresh := fullDocument()
+	fresh.Signed = nil
+	if err := fresh.Sign(priv); err != nil {
+		t.Fatal(err)
+	}
+	otherPub, _, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := fresh.Verify(otherPub); !errors.Is(err, ErrBadSignature) {
+		t.Errorf("verdict verified under a different key: %v", err)
+	}
+
+	unsigned := fullDocument()
+	unsigned.Signed = nil
+	if err := unsigned.Verify(pub); !errors.Is(err, ErrUnsigned) {
+		t.Errorf("unsigned verdict error = %v, want ErrUnsigned", err)
+	}
+}
+
+func TestParseKeys(t *testing.T) {
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	forms := map[string]string{
+		"seed base64":     base64.StdEncoding.EncodeToString(priv.Seed()),
+		"seed raw base64": base64.RawStdEncoding.EncodeToString(priv.Seed()),
+		"full key base64": base64.StdEncoding.EncodeToString(priv),
+		"seed hex":        hex.EncodeToString(priv.Seed()),
+		"full key hex":    hex.EncodeToString(priv),
+	}
+	for name, value := range forms {
+		key, err := ParseSigningKey(value)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		if !key.Public().(ed25519.PublicKey).Equal(pub) {
+			t.Errorf("%s: decoded the wrong key", name)
+		}
+	}
+
+	parsed, err := ParsePublicKey(base64.StdEncoding.EncodeToString(pub))
+	if err != nil {
+		t.Fatalf("ParsePublicKey: %v", err)
+	}
+	if !parsed.Equal(pub) {
+		t.Error("ParsePublicKey decoded the wrong key")
+	}
+
+	bad := []string{"", "not a key", base64.StdEncoding.EncodeToString([]byte("short"))}
+	for _, value := range bad {
+		if _, err := ParseSigningKey(value); err == nil {
+			t.Errorf("ParseSigningKey(%q) accepted a malformed key", value)
+		}
+	}
+
+	// A 64-byte key whose public half belongs to another seed would sign with a
+	// key nobody can verify, so it must be refused.
+	other := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{7}, ed25519.SeedSize))
+	mismatched := append(append([]byte(nil), priv.Seed()...), other[ed25519.SeedSize:]...)
+	if _, err := ParseSigningKey(base64.StdEncoding.EncodeToString(mismatched)); err == nil {
+		t.Error("ParseSigningKey accepted a key with a mismatched public half")
 	}
 }

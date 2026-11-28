@@ -41,16 +41,6 @@ func newRootCmd() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.AddCommand(cli.NewInitCmd(version), cli.NewJudgeCmd())
-
-	// verify lands with the signature in a later stage; until then it must not
-	// look like a successful check.
-	root.AddCommand(&cobra.Command{
-		Use:   "verify",
-		Short: "Check a verdict file's signature and recorded digests",
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			return fmt.Errorf("%s: no handler in this build", cmd.Name())
-		},
-	})
+	root.AddCommand(cli.NewInitCmd(version), cli.NewJudgeCmd(), cli.NewVerifyCmd())
 	return root
 }

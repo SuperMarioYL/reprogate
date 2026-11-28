@@ -5,14 +5,19 @@
 package verdict
 
 import (
+	"bytes"
+	"crypto/ed25519"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/SuperMarioYL/reprogate/internal/claim"
 )
@@ -212,6 +217,137 @@ func (d *Document) Write(path string) error {
 func HashBytes(data []byte) string {
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])
+}
+
+// SignatureAlg is the only signature algorithm the gate knows.
+const SignatureAlg = "ed25519"
+
+var (
+	// ErrUnsigned reports a verdict that carries no signature at all.
+	ErrUnsigned = errors.New("verdict: not signed")
+	// ErrBadSignature reports a signature that does not cover this document.
+	ErrBadSignature = errors.New("verdict: signature does not verify")
+)
+
+// Sign binds the document to key. The signature covers the canonical JSON with
+// the signature field cleared, so editing any recorded byte after the fact --
+// a run's exit status, a digest, a reason -- invalidates it.
+func (d *Document) Sign(key ed25519.PrivateKey) error {
+	payload, err := d.signingPayload()
+	if err != nil {
+		return err
+	}
+	public, ok := key.Public().(ed25519.PublicKey)
+	if !ok {
+		return errors.New("verdict: key carries no ed25519 public half")
+	}
+	sig := ed25519.Sign(key, payload)
+	d.Signed = &Signature{
+		Alg:   SignatureAlg,
+		KeyID: KeyID(public),
+		Sig:   base64.StdEncoding.EncodeToString(sig),
+	}
+	return nil
+}
+
+// Verify checks the document's signature against pub and rejects a verdict
+// signed by a different key.
+func (d *Document) Verify(pub ed25519.PublicKey) error {
+	if d.Signed == nil {
+		return ErrUnsigned
+	}
+	if d.Signed.Alg != SignatureAlg {
+		return fmt.Errorf("%w: algorithm %q", ErrBadSignature, d.Signed.Alg)
+	}
+	if d.Signed.KeyID != KeyID(pub) {
+		return fmt.Errorf("%w: key id %q does not match the supplied key", ErrBadSignature, d.Signed.KeyID)
+	}
+	sig, err := base64.StdEncoding.DecodeString(d.Signed.Sig)
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrBadSignature, err)
+	}
+	payload, err := d.signingPayload()
+	if err != nil {
+		return err
+	}
+	if !ed25519.Verify(pub, payload, sig) {
+		return ErrBadSignature
+	}
+	return nil
+}
+
+// signingPayload is the canonical JSON the signature covers: the document
+// without its signature.
+func (d *Document) signingPayload() ([]byte, error) {
+	clone := *d
+	clone.Signed = nil
+	return clone.JSON()
+}
+
+// KeyID names the key in the artifact. It is a short hash of the public key, so
+// two keys cannot be confused for one another and the artifact does not carry
+// the key itself.
+func KeyID(pub ed25519.PublicKey) string {
+	sum := sha256.Sum256(pub)
+	return hex.EncodeToString(sum[:8])
+}
+
+// ParseSigningKey decodes an Ed25519 private key from a secret value: base64
+// (standard or raw, padded or not) or hex, of either the 32-byte seed or the
+// full 64-byte key. A 64-byte key whose public half does not match its seed is
+// rejected, because signing with it would produce an artifact nobody can verify.
+func ParseSigningKey(value string) (ed25519.PrivateKey, error) {
+	raw, err := decodeKey(value, ed25519.SeedSize, ed25519.PrivateKeySize)
+	if err != nil {
+		return nil, err
+	}
+	if len(raw) == ed25519.SeedSize {
+		return ed25519.NewKeyFromSeed(raw), nil
+	}
+	key := ed25519.PrivateKey(raw)
+	derived := ed25519.NewKeyFromSeed(raw[:ed25519.SeedSize])
+	if !bytes.Equal(derived[ed25519.SeedSize:], raw[ed25519.SeedSize:]) {
+		return nil, errors.New("verdict: private key public half does not match its seed")
+	}
+	return key, nil
+}
+
+// ParsePublicKey decodes a 32-byte Ed25519 public key from base64 or hex.
+func ParsePublicKey(value string) (ed25519.PublicKey, error) {
+	raw, err := decodeKey(value, ed25519.PublicKeySize)
+	if err != nil {
+		return nil, err
+	}
+	return ed25519.PublicKey(raw), nil
+}
+
+func decodeKey(value string, sizes ...int) ([]byte, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return nil, errors.New("verdict: empty key")
+	}
+	encodings := []*base64.Encoding{
+		base64.StdEncoding, base64.RawStdEncoding,
+		base64.URLEncoding, base64.RawURLEncoding,
+	}
+	for _, enc := range encodings {
+		if raw, err := enc.DecodeString(value); err == nil && hasSize(sizes, len(raw)) {
+			return raw, nil
+		}
+	}
+	if raw, err := hex.DecodeString(value); err == nil && hasSize(sizes, len(raw)) {
+		return raw, nil
+	}
+	return nil, fmt.Errorf("verdict: key must be base64 or hex of %v bytes", sizes)
+}
+
+func hasSize(sizes []int, n int) bool {
+	for _, size := range sizes {
+		if size == n {
+			return true
+		}
+	}
+	return false
 }
 
 // HashTree hashes a bundle by content. The manifest is, for every regular file
