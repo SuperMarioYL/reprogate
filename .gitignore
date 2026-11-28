@@ -1,0 +1,20 @@
+# build output
+/reprogate
+/dist/
+*.test
+*.out
+
+# build scratch
+PUBLISH_BLOCKED.md
+BUILD_SETUP_NEXT_STEPS.md
+.spawn.*
+.builder_*
+.build_metadata*
+.stage_*
+.claude/
+CLAUDE.md
+
+# editors and OS files
+.DS_Store
+.idea/
+.vscode/
