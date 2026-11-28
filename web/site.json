@@ -1,0 +1,386 @@
+{
+  "schema": 3,
+  "name": "ReproGate",
+  "github": "https://github.com/SuperMarioYL/reprogate",
+  "palette": "auto",
+  "lang": {
+    "primary": "en",
+    "toggle": true
+  },
+  "metadata": {
+    "factory_ref": "03e7ec8a416f868b847d13b3023bf7d1215db767",
+    "factory": "https://github.com/SuperMarioYL/web-factory",
+    "visual_direction": "neon-particle",
+    "recorded_at": "2026-11-29",
+    "tool_version": "0.1.0"
+  },
+  "hero": {
+    "eyebrow": {
+      "en": "The gate for bug reports",
+      "zh": "缺陷报告的门"
+    },
+    "headline": {
+      "en": "Run the reproducer\nbefore you read the report",
+      "zh": "先跑复现脚本\n再读报告"
+    },
+    "sub": {
+      "en": "ReproGate executes a bug report's reproducer at the reported and control commits inside a digest-pinned, networkless container, then writes REPRODUCED, NO-REPRO or ERROR with a reason code.",
+      "zh": "ReproGate 在摘要固定、断网的容器里，分别在报告提交与对照提交上执行缺陷报告自带的复现脚本，然后写出带原因码的 REPRODUCED、NO-REPRO 或 ERROR。"
+    },
+    "href": "#demo",
+    "cta": {
+      "en": "See the recorded run",
+      "zh": "查看录制结果"
+    },
+    "ctaGithub": {
+      "en": "View on GitHub",
+      "zh": "在 GitHub 查看"
+    }
+  },
+  "advantages": [
+    {
+      "title": {
+        "en": "A verdict, not a guess",
+        "zh": "判决，不是猜测"
+      },
+      "body": {
+        "en": "REPRODUCED requires a claim matched at --at on both repeats, a miss at --control, and one normalised signature at --at. A reproducer that flips between runs is flaky, and flaky is NO-REPRO, never evidence.",
+        "zh": "REPRODUCED 同时要求：--at 上两次运行都命中声明、--control 上不命中、--at 上两次运行共享同一个归一化签名。两次运行来回翻转的复现脚本是 flaky，而 flaky 只会得到 NO-REPRO，不构成证据。"
+      },
+      "chips": [
+        "REPRODUCED · exit 0",
+        "NO-REPRO · exit 2",
+        "ERROR · exit 3"
+      ]
+    },
+    {
+      "title": {
+        "en": "Fails closed without a sandbox",
+        "zh": "没有沙箱就拒绝执行"
+      },
+      "body": {
+        "en": "judge has no host fallback. Without a reachable engine it writes ERROR with reason sandbox-unavailable and exits 3, so a reporter’s script never runs unisolated on the maintainer’s machine.",
+        "zh": "judge 没有宿主机回退路径。没有可连通的引擎时，它写出 reason 为 sandbox-unavailable 的 ERROR 并退出 3，因此报告者的脚本绝不会在维护者机器上脱离隔离运行。"
+      },
+      "chips": [
+        "no host fallback",
+        "ERROR · sandbox-unavailable"
+      ]
+    },
+    {
+      "title": {
+        "en": "One binary, two child processes",
+        "zh": "一个二进制，两个子进程"
+      },
+      "body": {
+        "en": "init writes the config, workflow and issue form. judge materialises commits with git archive and runs the bundle in Docker. verify checks the verdict’s SHA-256 and Ed25519 signature. No server, no account, no database.",
+        "zh": "init 写出配置、workflow 与 issue 表单；judge 用 git archive 导出提交并在 Docker 里运行复现包；verify 校验判决文件的 SHA-256 与 Ed25519 签名。没有服务器、没有账号、没有数据库。"
+      },
+      "chips": [
+        "git + docker",
+        "Ed25519 signature"
+      ]
+    }
+  ],
+  "scene": {
+    "kind": "neon-graph",
+    "fallback": "/assets/scene-dark.svg",
+    "fallbackLight": "/assets/scene-light.svg",
+    "caption": {
+      "en": "Particles converge on one gate",
+      "zh": "粒子汇聚成一道门"
+    }
+  },
+  "story": {
+    "intro": {
+      "title": {
+        "en": "A convincing report is free.\nChecking it is not.",
+        "zh": "像样的报告是免费的。\n核验不是。"
+      },
+      "body": {
+        "en": "A coding agent writes version, steps, expected and actual in seconds without running anything. A maintainer still pays the twenty minutes to check out the code, follow the steps, and discover the bug was invented, mis-transcribed or already fixed. ReproGate moves the requirement from prose to an artifact it executes.",
+        "zh": "编码代理几秒钟就能写出版本、步骤、预期和实际，全程不用运行任何东西；维护者仍要花二十分钟检出代码、照着步骤走一遍，然后发现这个 bug 是编的、抄错了，或者早就修好了。ReproGate 把要求从文字挪到一个它会执行的产物上。"
+      }
+    },
+    "sections": [
+      {
+        "title": {
+          "en": "What judge actually does",
+          "zh": "judge 到底做了什么"
+        },
+        "body": {
+          "en": "It parses the claim, exports both commits with git archive, mounts each checkout read-only at /src, and runs the bundle twice at --at and once at --control in a digest-pinned container with --network=none. Output is normalised, then the verdict is built. The control run is what separates a real repro from a script that fails everywhere.",
+          "zh": "它解析声明，用 git archive 导出两个提交，把每份检出只读挂到 /src，然后在摘要固定、--network=none 的容器里，于 --at 跑两遍、--control 跑一遍。输出经过归一化后生成判决。对照运行正是区分真实复现与“在哪都失败”的脚本的关键。"
+        },
+        "image": {
+          "light": "/assets/process-light.svg",
+          "dark": "/assets/process-dark.svg",
+          "alt": {
+            "en": "Five ordered stages: report and bundle, claim parsing, three sandbox runs at the reported and control commits, output normalisation, and a verdict with a reason code. The control run is shown separately so a reproducer that fails everywhere is visible.",
+            "zh": "五个有序阶段：报告与复现包、解析声明、在报告提交与对照提交上的三次沙箱运行、输出归一化，以及带原因码的判决。对照运行单独画出，让“在哪都失败”的复现脚本无处藏身。"
+          },
+          "mobile": {
+            "light": "/assets/process-mobile-light.svg",
+            "dark": "/assets/process-mobile-dark.svg"
+          }
+        }
+      },
+      {
+        "title": {
+          "en": "Small surface, explicit boundaries",
+          "zh": "小接口，明确边界"
+        },
+        "body": {
+          "en": "One binary calls git and docker as child processes. claim, config, sandbox, normalize and verdict stay internal packages, and .reprogate/verdict.json is the artifact every later step reads. init renders the workflow and issue form from a single template.",
+          "zh": "一个二进制只把 git 与 docker 当子进程调用。claim、config、sandbox、normalize、verdict 都是内部包，.reprogate/verdict.json 是后续每一步都读取的产物。init 从同一份模板渲染 workflow 与 issue 表单。"
+        },
+        "image": {
+          "light": "/assets/architecture-light.svg",
+          "dark": "/assets/architecture-dark.svg",
+          "alt": {
+            "en": "Layered blueprint: the CLI commands init, judge and verify above internal packages for claims, configuration, sandboxing, normalisation and verdicts, with git and docker as external processes and the written config and verdict files as artifacts.",
+            "zh": "分层蓝图：上层是 init、judge、verify 三个 CLI 命令，下层是 claim、config、sandbox、normalize、verdict 五个内部包；git 与 docker 作为外部进程，配置与判决文件作为写出的产物。"
+          },
+          "mobile": {
+            "light": "/assets/architecture-mobile-light.svg",
+            "dark": "/assets/architecture-mobile-dark.svg"
+          }
+        }
+      },
+      {
+        "title": {
+          "en": "What v0.1.0 covers, and what it refuses",
+          "zh": "v0.1.0 覆盖什么，拒绝什么"
+        },
+        "body": {
+          "en": "Implemented: a digest-pinned Docker engine, offline setup commands per role, one image and one control ref per repository, claims on exit code and output substrings, Ed25519 signing with one CI secret, and a markdown comment body. Explicitly not in v0.1.0: gVisor, Firecracker, multi-image matrices, regression bisection, LLM summaries and any hosted service.",
+          "zh": "已实现：摘要固定的 Docker 引擎、每个角色运行前的离线 setup、每个仓库一个镜像与一个对照版本、对退出码和输出子串的声明、用单个 CI secret 做 Ed25519 签名，以及 markdown 评论正文。v0.1.0 明确不包含：gVisor、Firecracker、多镜像矩阵、回归二分、LLM 摘要，以及任何托管服务。"
+        },
+        "image": {
+          "light": "/assets/integration-light.svg",
+          "dark": "/assets/integration-dark.svg",
+          "alt": {
+            "en": "A capability map of the shipped v0.1.0 features around the CLI hub, with the refused items drawn outside the boundary.",
+            "zh": "以 CLI 为中心连接 v0.1.0 已交付能力的星图，被拒绝的能力画在边界之外。"
+          },
+          "mobile": {
+            "light": "/assets/integration-mobile-light.svg",
+            "dark": "/assets/integration-mobile-dark.svg"
+          }
+        }
+      }
+    ],
+    "details": [
+      {
+        "title": {
+          "en": "The verdict contract",
+          "zh": "判决契约"
+        },
+        "body": {
+          "en": "judge writes .reprogate/verdict.json for every outcome, including the ones it cannot decide. The document records the report digest, the bundle tree digest, both commit ids, the image digest, every run’s exit code and signature, and the parsed claim.",
+          "zh": "无论哪种结果，judge 都会写出 .reprogate/verdict.json，包括它答不出来的那些。文件记录报告摘要、复现包目录摘要、两个提交号、镜像摘要、每次运行的退出码与签名，以及解析后的声明。"
+        },
+        "code": "reprogate judge --report reports/genuine.md --repro repro/genuine/ --control v1"
+      },
+      {
+        "title": {
+          "en": "Reading the artifact",
+          "zh": "读取产物"
+        },
+        "body": {
+          "en": "verify recomputes SHA-256 over canonical JSON and checks Ed25519 when a key is configured. The recorded verdict is unsigned, so verify says there is no signature to check and still accepts the schema.",
+          "zh": "配置了密钥时，verify 会对规范 JSON 重新计算 SHA-256 并校验 Ed25519。录制的判决没有签名，因此 verify 说明没有可校验的签名，同时仍然确认 schema 有效。"
+        },
+        "code": "reprogate verify .reprogate/verdict.json"
+      },
+      {
+        "title": {
+          "en": "The Docker path, not recorded here",
+          "zh": "需要 Docker 的路径，未在本机录制"
+        },
+        "body": {
+          "en": "With a reachable Docker daemon, the same genuine bundle is designed to return REPRODUCED with reason claim-matched and exit 0; the plausible bundle is designed to return NO-REPRO with reason expectation-unmet and exit 2. Neither result was recorded on the recording host, so neither is presented as observed.",
+          "zh": "在 Docker 守护进程可连通的机器上，同一个真实复现包按设计应返回 reason 为 claim-matched 的 REPRODUCED、退出 0；似是而非的复现包按设计应返回 reason 为 expectation-unmet 的 NO-REPRO、退出 2。这两个结果都没有在录制机上录到，因此不当作已观测结果展示。"
+        }
+      },
+      {
+        "title": {
+          "en": "The reproducer bundle",
+          "zh": "复现包"
+        },
+        "body": {
+          "en": "Two files, committed only to the reporter’s branch: repro.sh exits 0 when the bug is absent, and repro-expect.yaml states the claim about the failing run. Setup commands must work offline and must not write outside the writable tmpfs.",
+          "zh": "两个文件，只提交到报告者的分支：repro.sh 在 bug 不存在时退出 0，repro-expect.yaml 是对失败运行的声明。setup 命令必须离线可用，而且不能写到可写 tmpfs 之外。"
+        }
+      },
+      {
+        "title": {
+          "en": "The engine boundary",
+          "zh": "引擎边界"
+        },
+        "body": {
+          "en": "The container runs as 65534:65534 with --network=none, a read-only root, one writable tmpfs, --cap-drop=ALL, --security-opt=no-new-privileges, PID, memory and CPU caps, and a 120-second wall clock. No host socket is mounted and no host fallback exists.",
+          "zh": "容器以 65534:65534 运行，带 --network=none、只读根文件系统、一个可写 tmpfs、--cap-drop=ALL、--security-opt=no-new-privileges、PID / 内存 / CPU 上限和 120 秒墙钟。不挂载宿主机 socket，也不存在宿主机回退。"
+        }
+      }
+    ]
+  },
+  "demo": {
+    "title": {
+      "en": "The recorded run",
+      "zh": "录制的运行"
+    },
+    "note": {
+      "en": "Recorded on 2026-11-29 with ReproGate 0.1.0 on macOS arm64. The host had no reachable Docker daemon, so judge failed closed with ERROR and verify passed. The REPRODUCED and NO-REPRO paths need Docker; they are described below, not recorded on this host.",
+      "zh": "录于 2026-11-29，ReproGate 0.1.0，macOS arm64。录制机没有可连通的 Docker 守护进程，因此 judge 失败即拒绝并给出 ERROR，verify 仍然通过。REPRODUCED 与 NO-REPRO 需要 Docker，只在下方说明，未在本机录制。"
+    },
+    "source": "https://github.com/SuperMarioYL/reprogate/blob/main/docs/demo-results.json",
+    "steps": [
+      {
+        "label": {
+          "en": "Create the fixture",
+          "zh": "生成夹具"
+        },
+        "body": {
+          "en": "Builds a two-commit fixture offline from the example and prints the next judge command.",
+          "zh": "离线生成示例的双提交夹具，并打印下一条 judge 命令。"
+        },
+        "image": "/assets/demo-1-light.svg",
+        "imageDark": "/assets/demo-1-dark.svg",
+        "command": "bash examples/buggy-lib/make-fixture.sh /tmp/reprogate-demo",
+        "output": "fixture ready at /tmp/reprogate-demo\n  v1 04f9f58\n  v2 303ff40\nnext:\n  cd /tmp/reprogate-demo\n  reprogate judge --report reports/genuine.md --repro repro/genuine/ --control v1\n"
+      },
+      {
+        "label": {
+          "en": "Check the differential",
+          "zh": "检查差分"
+        },
+        "body": {
+          "en": "The example’s own host check: the genuine bundle fails at v2, the plausible one does not. This is not the gate.",
+          "zh": "示例自带的宿主机检查：真实复现包在 v2 上失败，似是而非的那个不失败。这不是门。"
+        },
+        "image": "/assets/demo-2-light.svg",
+        "imageDark": "/assets/demo-2-dark.svg",
+        "command": "bash examples/buggy-lib/check-differential.sh /tmp/reprogate-demo",
+        "output": "genuine:\n  v1 exit=0\n  v2 exit=1\nplausible:\n  v1 exit=0\n  v2 exit=0\n"
+      },
+      {
+        "label": {
+          "en": "Judge the report",
+          "zh": "判决报告"
+        },
+        "body": {
+          "en": "No reachable daemon on this host, so the gate refuses to execute anything and exits 3. The verdict file is still written.",
+          "zh": "这台机器没有可连通的守护进程，门因此拒绝执行任何东西并退出 3。判决文件仍然被写出。"
+        },
+        "image": "/assets/demo-3-light.svg",
+        "imageDark": "/assets/demo-3-dark.svg",
+        "command": "reprogate judge --report reports/genuine.md --repro repro/genuine/ --control v1",
+        "output": "ERROR  reason=sandbox-unavailable  verdict=.reprogate/verdict.json\nreprogate: sandbox engine failed: exit 125: docker: Cannot connect to the Docker daemon at unix:///Users/yulei/.docker/run/docker.sock. Is the docker daemon running?.\nSee 'docker run --help'.\n"
+      },
+      {
+        "label": {
+          "en": "Verify the verdict",
+          "zh": "校验判决"
+        },
+        "body": {
+          "en": "The ERROR document is schema-valid; verify reports no signature because none was configured.",
+          "zh": "这份 ERROR 判决符合 schema；因为没有配置密钥，verify 指出没有签名可校验。"
+        },
+        "image": "/assets/demo-4-light.svg",
+        "imageDark": "/assets/demo-4-dark.svg",
+        "command": "reprogate verify .reprogate/verdict.json",
+        "output": "ok: ERROR sandbox-unavailable (unsigned; no signature to check)\n"
+      }
+    ]
+  },
+  "quickstart": {
+    "title": {
+      "en": "Run it yourself",
+      "zh": "自己跑一遍"
+    },
+    "body": {
+      "en": "Run steps 1–3 from a checkout with the built binary on your PATH; run steps 4–5 from the fixture directory. Building needs Go 1.24 or newer. Judging needs a reachable Docker daemon, and judge has no host fallback.",
+      "zh": "第 1–3 步在仓库检出目录执行，并确保构建出的二进制在 PATH 上；第 4–5 步在夹具目录执行。构建需要 Go 1.24 或更新版本；判决需要可连通的 Docker 守护进程，而且 judge 没有宿主机回退。"
+    },
+    "steps": [
+      {
+        "title": {
+          "en": "Build the gate",
+          "zh": "构建门"
+        },
+        "code": "go build -o reprogate ./cmd/reprogate"
+      },
+      {
+        "title": {
+          "en": "Create the fixture",
+          "zh": "生成夹具"
+        },
+        "code": "bash examples/buggy-lib/make-fixture.sh /tmp/reprogate-demo"
+      },
+      {
+        "title": {
+          "en": "Check the fixture",
+          "zh": "检查夹具"
+        },
+        "code": "bash examples/buggy-lib/check-differential.sh /tmp/reprogate-demo"
+      },
+      {
+        "title": {
+          "en": "Judge the report",
+          "zh": "判决报告"
+        },
+        "code": "reprogate judge --report reports/genuine.md --repro repro/genuine/ --control v1"
+      },
+      {
+        "title": {
+          "en": "Verify the verdict",
+          "zh": "校验判决"
+        },
+        "code": "reprogate verify .reprogate/verdict.json"
+      }
+    ]
+  },
+  "limitations": [
+    {
+      "en": "There is no --dry-run mode. A dry run would still have to execute the bundle, and executing it outside the sandbox is exactly what judge refuses to do; the recorded ERROR is the honest result on a host without Docker.",
+      "zh": "这里没有 --dry-run 模式。试运行同样要执行复现包，而在沙箱之外执行它，正是 judge 拒绝做的事；录制的 ERROR 就是没有 Docker 的机器上诚实的答案。"
+    },
+    {
+      "en": "REPRODUCED and NO-REPRO are designed outcomes that require a reachable Docker daemon. They were not recorded on the recording host; only the ERROR and verify results above are recorded.",
+      "zh": "REPRODUCED 与 NO-REPRO 是需要可连通 Docker 守护进程的设计结果，未在录制机上录到；上面只有 ERROR 与 verify 的结果是录制所得。"
+    },
+    {
+      "en": "A signature proves the verdict was not edited after that run on that runner. It does not prove the runner was honest.",
+      "zh": "签名只能证明该判决在那台 runner 的那次运行之后没有被改过，不能证明 runner 本身诚实。"
+    },
+    {
+      "en": "This is a gate for reports, not for code: it admits or refuses a report and never writes to the reporter’s branch. Low-volume repositories should keep reading reports by hand.",
+      "zh": "这是报告的门，不是代码的门：它只决定一份报告是否被接纳，从不写报告者的分支。低流量仓库应该继续人工读报告。"
+    },
+    {
+      "en": "v0.1.0 is one engine, one image and one control ref per repository. There is no microVM, multi-image matrix, regression bisection or hosted service.",
+      "zh": "v0.1.0 每个仓库只有一个引擎、一个镜像和一个对照版本。没有 microVM、多镜像矩阵、回归二分，也没有托管服务。"
+    }
+  ],
+  "cta": {
+    "headline": {
+      "en": "Read one line,\nnot a thread.",
+      "zh": "读一行，\n不是一串讨论。"
+    },
+    "sub": {
+      "en": "A maintainer opens only the reports the machine has already reproduced.",
+      "zh": "维护者只打开机器已经复现过的报告。"
+    },
+    "button": {
+      "en": "Get ReproGate on GitHub",
+      "zh": "在 GitHub 获取 ReproGate"
+    }
+  },
+  "footer": {
+    "tag": {
+      "en": "Open source. Fails closed.",
+      "zh": "开源。失败即拒绝。"
+    }
+  }
+}

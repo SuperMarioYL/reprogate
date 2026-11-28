@@ -1,0 +1,38 @@
+{
+  "mode": "auto",
+  "id": "56e6aa-6ad8e7-acf6bc-17adf28d76d7",
+  "identity": "https://github.com/supermarioyl/reprogate",
+  "primary": "#56e6aa",
+  "secondary": "#6ad8e7",
+  "highlight": "#acf6bc",
+  "dark": {
+    "bg": "#050c10",
+    "panel": "#0c171c",
+    "code": "#0a1719",
+    "ink": "#eefdf2",
+    "muted": "#95b9b8",
+    "line": "#173c32",
+    "primary": "#56e6aa",
+    "secondary": "#6ad8e7",
+    "highlight": "#acf6bc",
+    "accent": "#56e6aa",
+    "buttonStart": "#328462",
+    "buttonEnd": "#3f8089",
+    "buttonText": "#ffffff"
+  },
+  "light": {
+    "bg": "#f9fefc",
+    "panel": "#f7fefb",
+    "code": "#f3fdf9",
+    "ink": "#132a27",
+    "muted": "#557a7b",
+    "line": "#cbf7e5",
+    "primary": "#318260",
+    "secondary": "#3e7d86",
+    "highlight": "#577c5f",
+    "accent": "#318260",
+    "buttonStart": "#328462",
+    "buttonEnd": "#3f8089",
+    "buttonText": "#ffffff"
+  }
+}
